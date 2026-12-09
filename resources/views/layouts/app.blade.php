@@ -6,6 +6,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
 
     <title>K-Sos</title>
+    <meta name="csrf-token" content="{{ csrf_token() }}">
 
 
     <!-- Fonts -->
@@ -14,8 +15,8 @@
     <link href="https://afeld.github.io/emoji-css/emoji.css" rel="stylesheet">
 
     <!-- Styles -->
-    <link rel="stylesheet" href={{url("/css/bootstrap.min.css")}}>
-	<link rel="stylesheet" href={{url("/css/style.css")}}>
+    <link rel="stylesheet" href="{{ url("/css/bootstrap.min.css") }}">
+	<link rel="stylesheet" href="{{ url("/css/style.css") }}">
 
 
 
@@ -88,7 +89,10 @@
                             </a>
 
                             <ul class="dropdown-menu" role="menu">
-                                <li><a href="{{ url('/logout') }}"><i class="fa fa-btn fa-sign-out"></i>Kitter</a></li>
+                                <li>
+                                    <a href="{{ url('/logout') }}" onclick="event.preventDefault(); document.getElementById('logout-form').submit();"><i class="fa fa-btn fa-sign-out"></i>Kitter</a>
+                                    <form id="logout-form" action="{{ url('/logout') }}" method="POST" style="display: none;">@csrf</form>
+                                </li>
                             </ul>
                         </li>
                     @endif

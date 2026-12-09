@@ -2,114 +2,51 @@
 
 namespace App\Http\Controllers\Admin;
 
-use App\Event;
-use App\Post;
-use App\User;
-use Illuminate\Http\Request;
-
-use App\Http\Requests;
 use App\Http\Controllers\Controller;
-use Illuminate\Support\Facades\Auth;
-
+use App\Models\Event;
+use App\Models\Post;
+use Illuminate\Contracts\View\View;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 
 class EventsController extends Controller
 {
-    public function __construct(){
-        $this->middleware('auth');
-    }
-    /**
-     * Display a listing of the resource.
-     *
-     * @return \Illuminate\Http\Response
-     */
-    public function index()
+    /** Mes evenements. */
+    public function index(Request $request): View
     {
+        $posts = $request->user()->posts()
+            ->where('type', Post::TYPE_EVENT)
+            ->with(['event', 'comments' => fn ($q) => $q->with('user')->latest()])
+            ->latest()
+            ->get();
 
-        $posts=Auth::user()->posts()->where('type',2)->with('event')->get();
-
-        return view('admin.events.index',compact('posts'));
+        return view('admin.events.index', compact('posts'));
     }
 
-    /**
-     * Show the form for creating a new resource.
-     *
-     * @return \Illuminate\Http\Response
-     */
-    public function create()
+    public function create(): View
     {
-        $voir = array(0 => 'Moi uniquement', 1 => 'Mes amis', 2 => 'Tout le monde');
-        return view('admin.events.create', compact('voir'));
+        return view('admin.events.create', ['voir' => Post::VOIR]);
     }
 
-    /**
-     * Store a newly created resource in storage.
-     *
-     * @param  \Illuminate\Http\Request  $request
-     * @return \Illuminate\Http\Response
-     */
-    public function store(Request $request)
+    public function store(Request $request): RedirectResponse
     {
-        $event = new Event;
-        $event->title = $request->get('title');
-        $event->date = $request->get('date');
-        $event->description = $request->get('description');
-        $event->save();
-        $post = new Post;
-        $post->user_id = Auth::user()->id;
-        $post->photo_id = 0;
-        $post->video_id = 0;
-        $post->event_id = $event->id;
-        $post->type = 2;
-        $post->voir = $request->get('voir');
-        $post->save();
-        return redirect()->route('about')->with('message', 'New Event!!!');;
+        $data = $request->validate([
+            'title' => ['required', 'string', 'max:255'],
+            'description' => ['required', 'string'],
+            'date' => ['required', 'date'],
+            'voir' => ['required', Rule::in(array_keys(Post::VOIR))],
+        ]);
 
+        $event = Event::create($data);
+        $request->user()->posts()->create([
+            'photo_id' => 0,
+            'video_id' => 0,
+            'event_id' => $event->id,
+            'type' => Post::TYPE_EVENT,
+            'voir' => $data['voir'],
+        ]);
 
-
-    }
-
-    /**
-     * Display the specified resource.
-     *
-     * @param  int  $id
-     * @return \Illuminate\Http\Response
-     */
-    public function show($id)
-    {
-        //
-    }
-
-    /**
-     * Show the form for editing the specified resource.
-     *
-     * @param  int  $id
-     * @return \Illuminate\Http\Response
-     */
-    public function edit($id)
-    {
-        //
-    }
-
-    /**
-     * Update the specified resource in storage.
-     *
-     * @param  \Illuminate\Http\Request  $request
-     * @param  int  $id
-     * @return \Illuminate\Http\Response
-     */
-    public function update(Request $request, $id)
-    {
-        //
-    }
-
-    /**
-     * Remove the specified resource from storage.
-     *
-     * @param  int  $id
-     * @return \Illuminate\Http\Response
-     */
-    public function destroy($id)
-    {
-        //
+        return redirect()->route('about')->with('message', 'New Event!!!');
     }
 }

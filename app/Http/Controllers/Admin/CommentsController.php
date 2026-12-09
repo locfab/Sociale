@@ -2,32 +2,19 @@
 
 namespace App\Http\Controllers\Admin;
 
-use Illuminate\Http\Request;
-
-use App\Http\Requests;
 use App\Http\Controllers\Controller;
-
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Redirect;
+use App\Models\Comment;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 
 class CommentsController extends Controller
 {
-    public function __construct(){
-        $this->middleware('auth');
-    }
-
-    /**
-     * Remove the specified resource from storage.
-     *
-     * @param  int  $id
-     * @return \Illuminate\Http\Response
-     */
-    public function destroy($id)
+    /** Supprime un de mes commentaires. */
+    public function destroy(Request $request, Comment $comment): RedirectResponse
     {
-
-        $comment=DB::table('comments')->where('id',$id);
+        abort_unless($comment->user_id === $request->user()->id, 403);
         $comment->delete();
-        return Redirect::back();
 
+        return back();
     }
 }

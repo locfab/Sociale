@@ -2,115 +2,39 @@
 
 namespace App\Http\Controllers\Admin;
 
-use App\Photo;
-use App\Post;
-use Illuminate\Http\Request;
-
-use App\Http\Requests;
 use App\Http\Controllers\Controller;
-use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Validator;
+use App\Models\Photo;
+use App\Models\Post;
+use Illuminate\Contracts\View\View;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 
 class PhotosController extends Controller
 {
-    public function __construct(){
-        $this->middleware('auth');
-    }
-    /**
-     * Display a listing of the resource.
-     *
-     * @return \Illuminate\Http\Response
-     */
-    public function index()
+    public function create(): View
     {
-        //
+        return view('admin.photos.create', ['voir' => Post::VOIR]);
     }
 
-    /**
-     * Show the form for creating a new resource.
-     *
-     * @return \Illuminate\Http\Response
-     */
-    public function create()
+    public function store(Request $request): RedirectResponse
     {
-        $voir = array(0 => 'Moi uniquement', 1 => 'Mes amis', 2 => 'Tout le monde');
-        return view('admin.photos.create', compact('voir'));
-    }
-
-    /**
-     * Store a newly created resource in storage.
-     *
-     * @param  \Illuminate\Http\Request  $request
-     * @return \Illuminate\Http\Response
-     */
-    public function store(Request $request)
-    {
-        $validation = Validator::make($request->all(), [
-            'picture'      => 'required|image',
+        $data = $request->validate([
+            'picture' => ['required', 'image'],
+            'voir' => ['required', Rule::in(array_keys(Post::VOIR))],
         ]);
-        if($validation->fails())
-        {
-            return redirect()->route('admin.photos.create')->withInput($request->all())->withErrors($validation->errors());
-        }
-        else
-        {
-            $photo = new Photo;
-            $photo->save();
-            $request['picture']->move(public_path(). "/img/photos","{$photo->id}.png");
-            $post = new Post;
-            $post->user_id = Auth::user()->id;
-            $post->event_id = 0;
-            $post->video_id = 0;
-            $post->photo_id = $photo->id;
-            $post->type = 0;
-            $post->voir = $request->get('voir');
-            $post->save();
-            return redirect()->route('about')->with('message', 'New photo!!!');
-        }
-    }
 
-    /**
-     * Display the specified resource.
-     *
-     * @param  int  $id
-     * @return \Illuminate\Http\Response
-     */
-    public function show($id)
-    {
-        //
-    }
+        $photo = Photo::create();
+        $request->file('picture')->storeAs('photos', "{$photo->id}.png", 'public');
 
-    /**
-     * Show the form for editing the specified resource.
-     *
-     * @param  int  $id
-     * @return \Illuminate\Http\Response
-     */
-    public function edit($id)
-    {
-        //
-    }
+        $request->user()->posts()->create([
+            'photo_id' => $photo->id,
+            'video_id' => 0,
+            'event_id' => 0,
+            'type' => Post::TYPE_PHOTO,
+            'voir' => $data['voir'],
+        ]);
 
-    /**
-     * Update the specified resource in storage.
-     *
-     * @param  \Illuminate\Http\Request  $request
-     * @param  int  $id
-     * @return \Illuminate\Http\Response
-     */
-    public function update(Request $request, $id)
-    {
-        //
-    }
-
-    /**
-     * Remove the specified resource from storage.
-     *
-     * @param  int  $id
-     * @return \Illuminate\Http\Response
-     */
-    public function destroy($id)
-    {
-        //
+        return redirect()->route('about')->with('message', 'New photo!!!');
     }
 }

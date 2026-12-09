@@ -8,7 +8,7 @@
                     <div class="panel-heading">Create</div>
                     <div class="panel-body">
                         <form class="form-horizontal" role="form" method="POST" action="{{ url('/admin/events') }}">
-                            {{ csrf_field() }}
+                            @csrf
 
                             <div class="form-group{{ $errors->has('title') ? ' has-error' : '' }}">
                                 <label for="title" class="col-md-4 control-label">Titre</label>
@@ -52,7 +52,11 @@
                             <div class="form-group">
                                 <label for="voir" class="col-md-4 control-label">Visibilité</label>
                                 <div class="col-md-6">
-                                    {!! Form::select('voir', $voir, null, ['class'=>'form-control', 'data-live-search' => 'true' ]) !!}
+                                    <select name="voir" id="voir" class="form-control">
+                                        @foreach($voir as $value => $label)
+                                            <option value="{{ $value }}" @selected(old('voir', 2) == $value)>{{ $label }}</option>
+                                        @endforeach
+                                    </select>
                                 </div>
                             </div>
 

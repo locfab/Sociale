@@ -3,20 +3,18 @@
 namespace App\Http\Middleware;
 
 use Closure;
+use Illuminate\Http\Request;
+use Symfony\Component\HttpFoundation\Response;
 
 class CheckSuperUtilsateur
 {
     /**
-     * Handle an incoming request.
-     *
-     * @param  \Illuminate\Http\Request  $request
-     * @param  \Closure  $next
-     * @return mixed
+     * Seuls les super utilisateurs (users.type = 1) passent, les autres retournent a l'accueil.
      */
-    public function handle($request, Closure $next)
+    public function handle(Request $request, Closure $next): Response
     {
-        if ($request->user()->type != 1) {
-            return redirect(url('/'));
+        if (! $request->user()?->isSuper()) {
+            return redirect('/');
         }
 
         return $next($request);

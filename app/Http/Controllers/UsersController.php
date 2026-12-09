@@ -2,34 +2,27 @@
 
 namespace App\Http\Controllers;
 
-use App\User;
-use Illuminate\Http\Request;
-
-use App\Http\Requests;
+use App\Models\Post;
+use App\Models\User;
+use Illuminate\Contracts\View\View;
 
 class UsersController extends Controller
 {
-    /**
-     * Display a listing of the resource.
-     *
-     * @return \Illuminate\Http\Response
-     */
-    public function index()
+    public function index(): View
     {
-        $users = User::get();
-        $users = $users->sortBy('name');
+        $users = User::orderBy('name')->get();
+
         return view('users.index', compact('users'));
     }
 
-    /**
-     * Display the specified resource.
-     *
-     * @param  int  $id
-     * @return \Illuminate\Http\Response
-     */
-    public function show($id)
+    public function show(User $user): View
     {
-        $posts = User::findOrFail($id)->posts()->where('voir', '=', 2)->with('event')->with('photo')->with('video')->with('comments')->with('likes')->get();
+        $posts = $user->posts()
+            ->where('voir', 2)
+            ->with(['user', 'event', 'photo', 'video', 'likes', 'comments' => fn ($q) => $q->with('user')->latest()])
+            ->latest()
+            ->get();
+
         return view('users.show', compact('posts'));
     }
 }

@@ -1,7 +1,9 @@
 <div class="media">
     <a class="pull-left" href="#">
-        <img src={{url("/img/profils/{$message->user->id}.png ?s=64")}} height='40px' width="40px"
-             alt="{{ $message->user->name }}" class="img-circle">
+        @if($message->user->profil)
+            <img src="{{ asset("storage/profils/{$message->user->id}.png") }}" height="40" width="40"
+                 alt="{{ $message->user->name }}" class="img-circle">
+        @endif
 
     </a>
     <div class="media-body">

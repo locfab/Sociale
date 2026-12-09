@@ -2,37 +2,18 @@
 
 namespace App\Http\Controllers\Admin;
 
-use App\Like;
-use App\Post;
-use Illuminate\Http\Request;
-
-use App\Http\Requests;
 use App\Http\Controllers\Controller;
-use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Redirect;
+use App\Models\Like;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 
 class LikesController extends Controller
 {
-    public function __construct(){
-        $this->middleware('auth');
-    }
-
-    /**
-     * Remove the specified resource from storage.
-     *
-     * @param  int  $id
-     * @return \Illuminate\Http\Response
-     */
-    public function destroy($id)
+    /** Retire ma reaction sur un post. */
+    public function destroy(Request $request, int $post): RedirectResponse
     {
-        $user=Auth::user();
+        Like::where('post_id', $post)->where('user_id', $request->user()->id)->delete();
 
-        $like=DB::table('likes')->where([['post_id',$id],['user_id',$user->id]]);
-        $like->delete();
-        return Redirect::back();
-
+        return back();
     }
 }
-
-

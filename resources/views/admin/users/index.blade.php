@@ -13,7 +13,7 @@
 									<small><span class="label label-info btn-md" style="float: right">{{ Auth::user()->getNameFriendship($user) }}</span></small>
 								</h2>
 								@if($user->profil)
-									<img src={{url("/img/profils/{$user->id}.png")}} style="width:80px; margin: auto;">
+									<img src="{{ asset("storage/profils/{$user->id}.png") }}" style="width:80px; margin: auto;">
 									<br><br>
 								@else
 									<p>Pas de Kliché</p>
@@ -21,10 +21,11 @@
 								<div style="margin-left: 500px;">
 									@include('admin.users.status_bar')
 								</div>
-								@if(\Illuminate\Support\Facades\Auth::user()->type == 1 && $user->type != 1)
-									{{ Form::open(['route' => ['admin.users.destroy',$user->id], 'method' => 'delete']) }}
-									{{ Form::submit('supprimer', ['class' => 'btn btn-danger btn-xs']) }}
-									{{ Form::close() }}
+								@if(Auth::user()->isSuper() && ! $user->isSuper())
+									<form method="POST" action="{{ route('admin.users.destroy', $user->id) }}">
+										@csrf @method('DELETE')
+										<button type="submit" class="btn btn-danger btn-xs">supprimer</button>
+									</form>
 								@endif
 								<br>
 							</div>
