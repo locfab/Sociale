@@ -1,0 +1,38 @@
+name: sociale
+
+services:
+  app:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "8082:8000"
+    volumes:
+      - .:/var/www/html
+      - vendor:/var/www/html/vendor
+    # La config DB de l'app vient de .env (copie de .env.example, hote "db").
+    # On ne la duplique pas ici en variables d'environnement : elles ecraseraient
+    # phpunit.xml et les tests tourneraient sur la base MySQL de dev.
+    restart: unless-stopped
+
+  db:
+    image: mysql:8.0
+    environment:
+      MYSQL_DATABASE: ${DB_DATABASE:-sociale}
+      MYSQL_USER: ${DB_USERNAME:-sociale}
+      MYSQL_PASSWORD: ${DB_PASSWORD:-sociale_secret}
+      MYSQL_RANDOM_ROOT_PASSWORD: "yes"
+    volumes:
+      - dbdata:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u$$MYSQL_USER -p$$MYSQL_PASSWORD --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 20s
+    restart: unless-stopped
+
+volumes:
+  dbdata:
+  vendor:

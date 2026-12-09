@@ -15,7 +15,7 @@
 									<small><span class="label label-info btn-md" style="float: right">{{ Auth::user()->getNameFriendship($user) }}</span></small>
 								</h2>
 								@if($user->profil)
-									<img src={{url("/img/profils/{$user->id}.png")}} style="width:80px; margin: auto;">
+									<img src="{{ asset("storage/profils/{$user->id}.png") }}" style="width:80px; margin: auto;">
 								@else
 									<p>no Picture</p>
 								@endif

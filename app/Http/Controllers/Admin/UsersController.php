@@ -2,63 +2,42 @@
 
 namespace App\Http\Controllers\Admin;
 
-use App\Post;
-use App\User;
-use Carbon\Carbon;
-use Illuminate\Http\Request;
-
-use App\Http\Requests;
 use App\Http\Controllers\Controller;
-use Illuminate\Support\Facades\Auth;
+use App\Models\User;
+use Illuminate\Contracts\View\View;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 
 class UsersController extends Controller
 {
-    public function __construct(){
-        $this->middleware('auth');
-    }
-    /**
-     * Display a listing of the resource.
-     *
-     * @return \Illuminate\Http\Response
-     */
-    public function index()
+    public function index(): View
     {
-        $users = User::get();
-        $users = $users->sortBy('name');
+        $users = User::orderBy('name')->get();
+
         return view('admin.users.index', compact('users'));
     }
 
-    /**
-     * Display the specified resource.
-     *
-     * @param  int  $id
-     * @return \Illuminate\Http\Response
-     */
-    public function show($id)
+    /** Publications visibles d'un utilisateur : publiques, et "amis" si je suis son ami. */
+    public function show(Request $request, User $user): View
     {
-        $user = User::findOrFail($id);
-        $posts = array();
-        if($user->isFriendWith(Auth::user())){
-            $posts = array_merge($posts, $user->posts()->where('voir', '=', 1)->with('event')->with('photo')->with('video')->with('comments')->with('likes')->get()->toArray());
-            $posts = array_merge($posts, $user->posts()->where('voir', '=', 2)->with('event')->with('photo')->with('video')->with('comments')->with('likes')->get()->toArray());
-        }
-        else
-        {
-            $posts = array_merge($posts, $user->posts()->where('voir', '=', 2)->with('event')->with('photo')->with('video')->with('comments')->with('likes')->get()->toArray());
-        }
-        $posts = collect($posts)->sortBy('created_at')->reverse();
-        $posts = json_decode(json_encode($posts));
-        foreach ($posts as $post){
-            $post->comments=collect($post->comments)->sortBy('created_at')->reverse();
-        }
+        $visibilities = $user->isFriendWith($request->user()) ? [1, 2] : [2];
+
+        $posts = $user->posts()
+            ->whereIn('voir', $visibilities)
+            ->with(['user', 'event', 'photo', 'video', 'likes', 'comments' => fn ($q) => $q->with('user')->latest()])
+            ->latest()
+            ->get();
+
         return view('admin.users.show', compact('posts'));
     }
 
-    public function destroy($id)
+    /** Suppression reservee aux super utilisateurs (middleware "super"). */
+    public function destroy(User $user): RedirectResponse
     {
-        $user = User::findOrFail($id);
-        if($user->type != 1)
+        if (! $user->isSuper()) {
             $user->delete();
+        }
+
         return redirect()->route('admin.users.index');
     }
 }

@@ -8,7 +8,7 @@
                 <div class="row">
                     <div class="col-lg-12">
                         <form class="form-horizontal" role="form" method="POST" action="{{ url('/admin/photos')}}" enctype="multipart/form-data">
-                            {{ csrf_field() }}
+                            @csrf
                             @include('errors')
                             <div class="form-group">
                                 <label for="picture" class="col-md-4 control-label">Picture</label>
@@ -20,7 +20,11 @@
                             <div class="form-group">
                                 <label for="voir" class="col-md-4 control-label">Visibilité</label>
                                 <div class="col-md-6">
-                                    {!! Form::select('voir', $voir, null, ['class'=>'form-control', 'data-live-search' => 'true' ]) !!}
+                                    <select name="voir" id="voir" class="form-control">
+                                        @foreach($voir as $value => $label)
+                                            <option value="{{ $value }}" @selected(old('voir', 2) == $value)>{{ $label }}</option>
+                                        @endforeach
+                                    </select>
                                 </div>
                             </div>
 

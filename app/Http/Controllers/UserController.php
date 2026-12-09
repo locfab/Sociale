@@ -2,39 +2,44 @@
 
 namespace App\Http\Controllers;
 
-use Illuminate\Contracts\Auth\Guard;
+use App\Http\Requests\UpdateProfileRequest;
+use Illuminate\Contracts\View\View;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-
-use App\Http\Requests;
-use Illuminate\Support\Facades\Auth;
 
 class UserController extends Controller
 {
-    public function __contruct(){
-        $this->middleware('auth');
+    public function edit(Request $request): View
+    {
+        return view('user.edit', ['user' => $request->user()]);
     }
-    public function edit(Guard $auth){
-        $user = $auth->user();
-        return view('user/edit', compact('user'));
-    }
-    public function update(Guard $auth, Request $request){
-        $this->validate($request, [
-            'name' => 'required|max:255',
-            'profil' => 'image',
-            'couverture' => 'image',
-        ]);
-        $user = $auth->user();
-        $user->update($request->only('name', 'profil', 'couverture'));
-        return  redirect('/about')->with('message', 'profil modifié');
-    }
-    public function show(){
-        $user = Auth::user();
-		$posts = Auth::user()->posts()->with('event')->with('photo')->with('video')->with('comments')->with('likes')->get();
-        $posts = $posts->sortBy('created_at')->reverse();
-        foreach ($posts as $post){
 
-            $post->comments=$post->comments->sortBy('created_at')->reverse();
+    public function update(UpdateProfileRequest $request): RedirectResponse
+    {
+        $user = $request->user();
+        $user->name = $request->validated('name');
+
+        if ($request->hasFile('profil')) {
+            $request->file('profil')->storeAs('profils', "{$user->id}.png", 'public');
+            $user->profil = true;
         }
+        if ($request->hasFile('couverture')) {
+            $request->file('couverture')->storeAs('couverture', "{$user->id}.png", 'public');
+            $user->couverture = true;
+        }
+        $user->save();
+
+        return redirect('/about')->with('message', 'profil modifié');
+    }
+
+    public function show(Request $request): View
+    {
+        $user = $request->user();
+        $posts = $user->posts()
+            ->with(['user', 'event', 'photo', 'video', 'likes', 'comments' => fn ($q) => $q->with('user')->latest()])
+            ->latest()
+            ->get();
+
         return view('user.show', compact('user', 'posts'));
     }
 }

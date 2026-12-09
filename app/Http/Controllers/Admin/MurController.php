@@ -2,134 +2,55 @@
 
 namespace App\Http\Controllers\Admin;
 
-use App\Comment;
-use App\Like;
-use App\Post;
-use App\User;
-use Illuminate\Http\Request;
-
-use App\Http\Requests;
 use App\Http\Controllers\Controller;
-use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Redirect;
+use App\Models\Comment;
+use App\Models\Like;
+use App\Models\Post;
+use Illuminate\Contracts\View\View;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 
 class MurController extends Controller
 {
-    public function __construct(){
-        $this->middleware('auth');
-    }
-    /**
-     * Display a listing of the resource.
-     *
-     * @return \Illuminate\Http\Response
-     */
-    public function index()
+    /** Fil d'actualite : posts publics de tous + posts "amis" de mes amis. */
+    public function index(Request $request): View
     {
-        $friendships = User::all();
-        $posts = array();
-        foreach($friendships as $friendship)
-        {
-            if(Auth::user()->isFriendWith($friendship))
-            {
-                $posts = array_merge($posts, $friendship->posts()->where('voir', '=', 1)->with('event')->with('photo')->with('video')->with('comments')->with('likes')->get()->toArray());
-                $posts = array_merge($posts, $friendship->posts()->where('voir', '=', 2)->with('event')->with('photo')->with('video')->with('comments')->with('likes')->get()->toArray());
-            }
-            else
-            {
-                $posts = array_merge($posts, $friendship->posts()->where('voir', '=', 2)->with('event')->with('photo')->with('video')->with('comments')->with('likes')->get()->toArray());
-            }
-        }
+        $friendIds = $request->user()->getFriends()->pluck('id');
 
-
-        $posts = collect($posts)->sortBy('created_at')->reverse();
-        $posts = json_decode(json_encode($posts));
-        foreach ($posts as $post){
-            $post->comments=collect($post->comments)->sortBy('created_at')->reverse();
-        }
+        $posts = Post::query()
+            ->where(function ($q) use ($friendIds) {
+                $q->where('voir', 2)
+                    ->orWhere(fn ($q) => $q->where('voir', 1)->whereIn('user_id', $friendIds));
+            })
+            ->with(['user', 'event', 'photo', 'video', 'likes', 'comments' => fn ($q) => $q->with('user')->latest()])
+            ->latest()
+            ->get();
 
         return view('admin.mur.index', compact('posts'));
-
     }
 
-    /**
-     * Show the form for creating a new resource.
-     *
-     * @return \Illuminate\Http\Response
-     */
-    public function create()
+    /** Ajoute une reaction (avis) ou un commentaire sur un post. */
+    public function store(Request $request, Post $post): RedirectResponse
     {
-        //
-    }
+        $data = $request->validate([
+            'avis' => ['nullable', Rule::in(array_keys(Like::REACTIONS))],
+            'comment' => ['nullable', 'string', 'max:255'],
+        ]);
 
-    /**
-     * Store a newly created resource in storage.
-     *
-     * @param  \Illuminate\Http\Request  $request
-     * @return \Illuminate\Http\Response
-     */
-    public function store(Request $request, $id)
-    {
-        if(isset($request->avis)&&$request->avis!=""){
-        $post = Post::findOrFail($id);
-        $user = Auth::user();
-        $like=new Like;
-        $like->like=$request->avis;
-        $like->post_id=$post->id;
-        $like->user_id=$user->id;
-        $like->save();}
-        elseif (isset($request->comment)&&$request->comment!=""){
-            $post = Post::findOrFail($id);
-            $user = Auth::user();
-            $comment=new Comment();
-            $comment->comment=$request->comment;
-            $comment->post_id=$post->id;
-            $comment->user_id=$user->id;
-            $comment->save();}
-        return Redirect::back();
-    }
+        if (! empty($data['avis'])) {
+            Like::updateOrCreate(
+                ['post_id' => $post->id, 'user_id' => $request->user()->id],
+                ['like' => $data['avis']],
+            );
+        } elseif (! empty($data['comment'])) {
+            Comment::create([
+                'comment' => $data['comment'],
+                'post_id' => $post->id,
+                'user_id' => $request->user()->id,
+            ]);
+        }
 
-    /**
-     * Display the specified resource.
-     *
-     * @param  int  $id
-     * @return \Illuminate\Http\Response
-     */
-    public function show($id)
-    {
-        //
-    }
-
-    /**
-     * Show the form for editing the specified resource.
-     *
-     * @param  int  $id
-     * @return \Illuminate\Http\Response
-     */
-    public function edit($id)
-    {
-        //
-    }
-
-    /**
-     * Update the specified resource in storage.
-     *
-     * @param  \Illuminate\Http\Request  $request
-     * @param  int  $id
-     * @return \Illuminate\Http\Response
-     */
-    public function update(Request $request, $id)
-    {
-
-    }
-
-    /**
-     * Remove the specified resource from storage.
-     *
-     * @param  int  $id
-     * @return \Illuminate\Http\Response
-     */
-    public function destroy($id)
-    {
-        //
+        return back();
     }
 }

@@ -1,134 +1,112 @@
 <?php
+
 namespace App\Http\Controllers;
-use App\User;
+
+use App\Models\User;
 use Carbon\Carbon;
 use Cmgmyr\Messenger\Models\Message;
 use Cmgmyr\Messenger\Models\Participant;
 use Cmgmyr\Messenger\Models\Thread;
-use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Input;
-use Illuminate\Support\Facades\Session;
+
 class MessagesController extends Controller
 {
-    /**
-     * Show all of the message threads to the user.
-     *
-     * @return mixed
-     */
+    /** Liste des conversations de l'utilisateur. */
     public function index()
     {
-        // All threads, ignore deleted/archived participants
         $threads = Auth::user()->threads()->get();
-        // All threads that user is participating in
-        // $threads = Thread::forUser(Auth::id())->latest('updated_at')->get();
-        // All threads that user is participating in, with new messages
-        // $threads = Thread::forUserWithNewMessages(Auth::id())->latest('updated_at')->get();
+
         return view('messenger.index', compact('threads'));
     }
-    /**
-     * Shows a message thread.
-     *
-     * @param $id
-     * @return mixed
-     */
+
+    /** Affiche une conversation (reservee a ses participants). */
     public function show($id)
     {
-        try {
-            $thread = Thread::findOrFail($id);
-        } catch (ModelNotFoundException $e) {
-            Session::flash('error_message', 'The thread with ID: ' . $id . ' was not found.');
-            return redirect('messages');
+        $thread = Thread::find($id);
+        if (! $thread || ! $thread->hasParticipant(Auth::id())) {
+            return redirect('messages')->with('error_message', 'The thread with ID: '.$id.' was not found.');
         }
-        // show current user in list if not a current participant
-        // $users = User::whereNotIn('id', $thread->participantsUserIds())->get();
-        // don't show the current user in list
-        $userId = Auth::user()->id;
+
+        $userId = Auth::id();
         $users = User::whereNotIn('id', $thread->participantsUserIds($userId))->get();
         $thread->markAsRead($userId);
+
         return view('messenger.show', compact('thread', 'users'));
     }
-    /**
-     * Creates a new message thread.
-     *
-     * @return mixed
-     */
+
     public function create()
     {
         $users = User::where('id', '!=', Auth::id())->get();
+
         return view('messenger.create', compact('users'));
     }
-    /**
-     * Stores a new message thread.
-     *
-     * @return mixed
-     */
-    public function store()
+
+    /** Cree une conversation avec un premier message. */
+    public function store(Request $request): RedirectResponse
     {
-        $input = Input::all();
-        $thread = Thread::create(
-            [
-                'subject' => $input['subject'],
-            ]
-        );
-        // Message
-        Message::create(
-            [
-                'thread_id' => $thread->id,
-                'user_id'   => Auth::user()->id,
-                'body'      => $input['message'],
-            ]
-        );
-        // Sender
-        Participant::create(
-            [
-                'thread_id' => $thread->id,
-                'user_id'   => Auth::user()->id,
-                'last_read' => new Carbon,
-            ]
-        );
-        // Recipients
-        if (Input::has('recipients')) {
+        $input = $request->validate([
+            'subject' => ['required', 'string', 'max:255'],
+            'message' => ['required', 'string'],
+            'recipients' => ['nullable', 'array'],
+            'recipients.*' => ['integer', 'exists:users,id'],
+        ]);
+
+        $thread = Thread::create(['subject' => $input['subject']]);
+
+        Message::create([
+            'thread_id' => $thread->id,
+            'user_id' => Auth::id(),
+            'body' => $input['message'],
+        ]);
+
+        Participant::create([
+            'thread_id' => $thread->id,
+            'user_id' => Auth::id(),
+            'last_read' => new Carbon,
+        ]);
+
+        if (! empty($input['recipients'])) {
             $thread->addParticipant($input['recipients']);
         }
+
         return redirect('messages');
     }
-    /**
-     * Adds a new message to a current thread.
-     *
-     * @param $id
-     * @return mixed
-     */
-    public function update($id)
+
+    /** Ajoute un message a une conversation existante. */
+    public function update(Request $request, $id): RedirectResponse
     {
-        try {
-            $thread = Thread::findOrFail($id);
-        } catch (ModelNotFoundException $e) {
-            Session::flash('error_message', 'The thread with ID: ' . $id . ' was not found.');
-            return redirect('messages');
+        $thread = Thread::find($id);
+        if (! $thread || ! $thread->hasParticipant(Auth::id())) {
+            return redirect('messages')->with('error_message', 'The thread with ID: '.$id.' was not found.');
         }
+
+        $input = $request->validate([
+            'message' => ['required', 'string'],
+            'recipients' => ['nullable', 'array'],
+            'recipients.*' => ['integer', 'exists:users,id'],
+        ]);
+
         $thread->activateAllParticipants();
-        // Message
-        Message::create(
-            [
-                'thread_id' => $thread->id,
-                'user_id'   => Auth::id(),
-                'body'      => Input::get('message'),
-            ]
-        );
-        // Add replier as a participant
-        $participant = Participant::firstOrCreate(
-            [
-                'thread_id' => $thread->id,
-                'user_id'   => Auth::user()->id,
-            ]
-        );
+
+        Message::create([
+            'thread_id' => $thread->id,
+            'user_id' => Auth::id(),
+            'body' => $input['message'],
+        ]);
+
+        $participant = Participant::firstOrCreate([
+            'thread_id' => $thread->id,
+            'user_id' => Auth::id(),
+        ]);
         $participant->last_read = new Carbon;
         $participant->save();
-        // Recipients
-        if (Input::has('recipients')) {
-            $thread->addParticipant(Input::get('recipients'));
+
+        if (! empty($input['recipients'])) {
+            $thread->addParticipant($input['recipients']);
         }
-        return redirect('messages/' . $id);
+
+        return redirect('messages/'.$id);
     }
 }

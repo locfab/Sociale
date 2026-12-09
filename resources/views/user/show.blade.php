@@ -6,7 +6,7 @@
 			<div class="col-md-12">
 				<div class="lee">
 				@if($user->couverture)				
-					<img src={{url("/img/couverture/{$user->id}.png")}}>		
+					<img src="{{ asset("storage/couverture/{$user->id}.png") }}">		
 				@endif
 				</div>
 			</div>
@@ -15,7 +15,7 @@
 		<div class="absolute" class="row">
 			<div class="col-md-4">
 				@if($user->profil)
-					<img class="profil" src={{url("/img/profils/{$user->id}.png")}} >
+					<img class="profil" src="{{ asset("storage/profils/{$user->id}.png") }}" >
 				@endif
 			</div>
 			<div class="col-md-5">

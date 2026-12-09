@@ -1,25 +1,25 @@
 <?php
 
-use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
 
-class CreateFriendshipsTable extends Migration
+// Table attendue par hootlex/laravel-friendships.
+return new class extends Migration
 {
-
-    public function up() {
-
+    public function up(): void
+    {
         Schema::create('friendships', function (Blueprint $table) {
-            $table->increments('id');
+            $table->id();
             $table->morphs('sender');
             $table->morphs('recipient');
             $table->tinyInteger('status')->default(0);
             $table->timestamps();
         });
-
     }
 
-    public function down() {
-        Schema::drop('friendships');
+    public function down(): void
+    {
+        Schema::dropIfExists('friendships');
     }
-
-}
+};
